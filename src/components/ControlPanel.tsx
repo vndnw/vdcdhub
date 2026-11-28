@@ -112,10 +112,10 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
     </div>
   );
 
-  // ---- Date/time helpers (Guaranteed safe against Invalid Date, strictly <= current time) ----
+  // ---- Date/time helpers (Guaranteed safe against Invalid Date) ----
   const now = new Date();
   const safeDate = settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime())
-    ? (settings.dateTime.getTime() > now.getTime() + 60000 ? now : settings.dateTime)
+    ? settings.dateTime
     : now;
 
   const yearStr = safeDate.getFullYear().toString().padStart(4, '0');
@@ -123,23 +123,12 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
   const dayStr = safeDate.getDate().toString().padStart(2, '0');
   const dateStr = `${yearStr}-${monthStr}-${dayStr}`;
 
-  // Maximum allowed date is today (cannot pick future dates for authentic watermark)
-  const todayYear = now.getFullYear().toString().padStart(4, '0');
-  const todayMonth = (now.getMonth() + 1).toString().padStart(2, '0');
-  const todayDay = now.getDate().toString().padStart(2, '0');
-  const maxDateStr = `${todayYear}-${todayMonth}-${todayDay}`;
-
   const hoursStr = safeDate.getHours().toString().padStart(2, '0');
   const minutesStr = safeDate.getMinutes().toString().padStart(2, '0');
   const secondsStr = safeDate.getSeconds().toString().padStart(2, '0');
   const timeStr = settings.showSeconds
     ? `${hoursStr}:${minutesStr}:${secondsStr}`
     : `${hoursStr}:${minutesStr}`;
-
-  // Max time if selected date is today
-  const maxTimeStr = dateStr === maxDateStr
-    ? `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
-    : undefined;
 
   // =============================================================
   // SECTION 1: Thời gian (Time & Date + Template + Language)
@@ -174,22 +163,22 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Date Picker (Strictly <= Today) */}
+          {/* Date Picker (Valid calendar dates 1970-2099, future dates allowed) */}
           <div>
             <label className="block text-[11px] text-neutral-400 mb-1 font-medium">
-              Ngày <span className="text-[10px] text-neutral-500">(tối đa hôm nay)</span>
+              Ngày
             </label>
             <input
               type="date"
               value={dateStr}
               min="1970-01-01"
-              max={maxDateStr}
+              max="2099-12-31"
               onChange={(e) => {
                 if (!e.target.value) return;
                 const parts = e.target.value.split('-').map(Number);
                 if (parts.length === 3) {
                   const [y, m, d] = parts;
-                  if (isNaN(y) || isNaN(m) || isNaN(d) || y < 1970 || y > Number(todayYear) || m < 1 || m > 12 || d < 1 || d > 31) {
+                  if (isNaN(y) || isNaN(m) || isNaN(d) || y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) {
                     return;
                   }
                   // Strict calendar validity (prevent overflow e.g. Feb 31 -> Mar 3)
@@ -197,16 +186,12 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
                   if (
                     candidate.getFullYear() !== y ||
                     candidate.getMonth() !== m - 1 ||
-                    candidate.getDate() !== d
+                    candidate.getDate() !== d ||
+                    isNaN(candidate.getTime())
                   ) {
                     return;
                   }
-                  // Clamp to current time if in the future
-                  if (candidate.getTime() > Date.now()) {
-                    updateField('dateTime', new Date());
-                  } else {
-                    updateField('dateTime', candidate);
-                  }
+                  updateField('dateTime', candidate);
                 }
               }}
             />
@@ -219,7 +204,6 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
               type="time"
               value={timeStr}
               step={settings.showSeconds ? 1 : 60}
-              max={maxTimeStr}
               onChange={(e) => {
                 if (!e.target.value) return;
                 const timeParts = e.target.value.split(':').map(Number);
@@ -236,10 +220,7 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
                       s,
                       safeDate.getMilliseconds()
                     );
-                    // If selected date is today, clamp time if in the future
-                    if (candidate.getTime() > Date.now()) {
-                      updateField('dateTime', new Date());
-                    } else if (!isNaN(candidate.getTime())) {
+                    if (!isNaN(candidate.getTime())) {
                       updateField('dateTime', candidate);
                     }
                   }
