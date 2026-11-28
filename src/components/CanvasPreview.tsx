@@ -293,7 +293,10 @@ export default function CanvasPreview({
 
     // Advance clock in real time by video's elapsed seconds
     const curTime = v.currentTime || 0;
-    const frameDate = new Date(settings.dateTime.getTime() + Math.floor(curTime) * 1000);
+    const baseTime = (settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime()))
+      ? settings.dateTime.getTime()
+      : Date.now();
+    const frameDate = new Date(baseTime + Math.floor(curTime) * 1000);
     const frameSettings = { ...settings, dateTime: frameDate };
 
     // Watermark sits fixed and unscaled at the corners of the output frame

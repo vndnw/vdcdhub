@@ -111,12 +111,25 @@ export function createDefaultSettings(): WatermarkSettings {
   };
 }
 
+// Safe Date validator
+export function ensureValidDate(date: any): Date {
+  if (date instanceof Date && !isNaN(date.getTime())) {
+    return date;
+  }
+  if (typeof date === 'string' || typeof date === 'number') {
+    const parsed = new Date(date);
+    if (!isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
 // Date formatting utility
 export function formatDate(date: Date, format: DateFormatType, language: LanguageType = 'vi'): string {
-  const day = date.getDate().toString().padStart(2, '0');
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const monthNum = (date.getMonth() + 1).toString();
-  const year = date.getFullYear().toString();
+  const d = ensureValidDate(date);
+  const day = d.getDate().toString().padStart(2, '0');
+  const month = (d.getMonth() + 1).toString().padStart(2, '0');
+  const monthNum = (d.getMonth() + 1).toString();
+  const year = d.getFullYear().toString();
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   switch (format) {
@@ -128,7 +141,7 @@ export function formatDate(date: Date, format: DateFormatType, language: Languag
     case 'YYYY-MM-DD':
       return `${year}-${month}-${day}`;
     case 'MMM DD, YYYY':
-      return `${months[date.getMonth()]} ${day}, ${year}`;
+      return `${months[d.getMonth()]} ${day}, ${year}`;
     default:
       if (language === 'vi') {
         return `${day} Tháng ${monthNum},${year}`;
@@ -138,16 +151,18 @@ export function formatDate(date: Date, format: DateFormatType, language: Languag
 }
 
 export function formatTime(date: Date, showSeconds: boolean): string {
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
+  const d = ensureValidDate(date);
+  const hours = d.getHours().toString().padStart(2, '0');
+  const minutes = d.getMinutes().toString().padStart(2, '0');
   if (showSeconds) {
-    const seconds = date.getSeconds().toString().padStart(2, '0');
+    const seconds = d.getSeconds().toString().padStart(2, '0');
     return `${hours}:${minutes}:${seconds}`;
   }
   return `${hours}:${minutes}`;
 }
 
 export function getDayOfWeek(date: Date, language: LanguageType = 'vi'): string {
+  const d = ensureValidDate(date);
   const daysVi = [
     'Chủ Nhật',
     'Thứ Hai',
@@ -166,7 +181,7 @@ export function getDayOfWeek(date: Date, language: LanguageType = 'vi'): string 
     'Friday',
     'Saturday',
   ];
-  return language === 'vi' ? daysVi[date.getDay()] : daysEn[date.getDay()];
+  return language === 'vi' ? daysVi[d.getDay()] : daysEn[d.getDay()];
 }
 
 export function formatCoordinates(lat: number | null, lng: number | null): string {
@@ -232,12 +247,13 @@ export function computeMediaCrop(
  * - Video: VID_YYYYMMDD_HHMMSS.mp4
  */
 export function formatTimemarkFilename(date: Date, type: 'photo' | 'video'): string {
-  const year = date.getFullYear().toString();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  const seconds = date.getSeconds().toString().padStart(2, '0');
+  const d = ensureValidDate(date);
+  const year = d.getFullYear().toString();
+  const month = (d.getMonth() + 1).toString().padStart(2, '0');
+  const day = d.getDate().toString().padStart(2, '0');
+  const hours = d.getHours().toString().padStart(2, '0');
+  const minutes = d.getMinutes().toString().padStart(2, '0');
+  const seconds = d.getSeconds().toString().padStart(2, '0');
 
   const prefix = type === 'photo' ? 'IMG' : 'VID';
   const ext = type === 'photo' ? 'jpg' : 'mp4';

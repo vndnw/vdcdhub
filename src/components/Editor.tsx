@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import type { WatermarkSettings, CropRect } from '@/types';
-import { createDefaultSettings, formatTimemarkFilename, computeMediaCrop } from '@/types';
+import { createDefaultSettings, formatTimemarkFilename, computeMediaCrop, ensureValidDate } from '@/types';
 import ImageUploader from './ImageUploader';
 import CanvasPreview from './CanvasPreview';
 import ControlPanel from './ControlPanel';
@@ -79,7 +79,7 @@ export default function Editor() {
     const exif = await parseExif(file);
     const updates: Partial<WatermarkSettings> = {};
 
-    if (exif.dateTime) {
+    if (exif.dateTime && !isNaN(exif.dateTime.getTime())) {
       updates.dateTime = exif.dateTime;
     } else {
       updates.dateTime = new Date();
@@ -133,10 +133,11 @@ export default function Editor() {
     const updates: Partial<WatermarkSettings> = {};
     try {
       const exif = await parseExif(file);
-      if (exif.dateTime) {
+      if (exif.dateTime && !isNaN(exif.dateTime.getTime())) {
         updates.dateTime = exif.dateTime;
       } else {
-        updates.dateTime = new Date(file.lastModified || Date.now());
+        const fileDate = new Date(file.lastModified || Date.now());
+        updates.dateTime = !isNaN(fileDate.getTime()) ? fileDate : new Date();
       }
       if (exif.latitude !== null && exif.longitude !== null) {
         updates.latitude = exif.latitude;
@@ -149,7 +150,8 @@ export default function Editor() {
         }
       }
     } catch {
-      updates.dateTime = new Date(file.lastModified || Date.now());
+      const fileDate = new Date(file.lastModified || Date.now());
+      updates.dateTime = !isNaN(fileDate.getTime()) ? fileDate : new Date();
     }
 
     setSettings((prev) => ({ ...prev, ...updates }));
@@ -157,6 +159,9 @@ export default function Editor() {
 
   // ---- Settings update handler ----
   const handleSettingsChange = useCallback((updates: Partial<WatermarkSettings>) => {
+    if (updates.dateTime) {
+      updates.dateTime = ensureValidDate(updates.dateTime);
+    }
     setSettings((prev) => ({ ...prev, ...updates }));
   }, []);
 

@@ -111,9 +111,15 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
     </div>
   );
 
-  // ---- Date/time helpers ----
-  const dateStr = settings.dateTime.toISOString().split('T')[0];
-  const timeStr = `${settings.dateTime.getHours().toString().padStart(2, '0')}:${settings.dateTime.getMinutes().toString().padStart(2, '0')}`;
+  // ---- Date/time helpers (Guaranteed safe against Invalid Date & local timezone accurate) ----
+  const safeDate = settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime())
+    ? settings.dateTime
+    : new Date();
+  const yearStr = safeDate.getFullYear().toString();
+  const monthStr = (safeDate.getMonth() + 1).toString().padStart(2, '0');
+  const dayStr = safeDate.getDate().toString().padStart(2, '0');
+  const dateStr = `${yearStr}-${monthStr}-${dayStr}`;
+  const timeStr = `${safeDate.getHours().toString().padStart(2, '0')}:${safeDate.getMinutes().toString().padStart(2, '0')}`;
 
   // =============================================================
   // SECTION 1: Thời gian (Time & Date + Template + Language)
@@ -144,10 +150,15 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
               type="date"
               value={dateStr}
               onChange={(e) => {
-                const parts = e.target.value.split('-');
-                const newDate = new Date(settings.dateTime);
-                newDate.setFullYear(+parts[0], +parts[1] - 1, +parts[2]);
-                updateField('dateTime', newDate);
+                if (!e.target.value) return;
+                const parts = e.target.value.split('-').map(Number);
+                if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+                  const newDate = new Date(safeDate);
+                  newDate.setFullYear(parts[0], parts[1] - 1, parts[2]);
+                  if (!isNaN(newDate.getTime())) {
+                    updateField('dateTime', newDate);
+                  }
+                }
               }}
             />
           </div>
@@ -160,10 +171,15 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
               value={timeStr}
               step={settings.showSeconds ? 1 : 60}
               onChange={(e) => {
-                const [h, m] = e.target.value.split(':').map(Number);
-                const newDate = new Date(settings.dateTime);
-                newDate.setHours(h, m);
-                updateField('dateTime', newDate);
+                if (!e.target.value) return;
+                const timeParts = e.target.value.split(':').map(Number);
+                if (timeParts.length >= 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {
+                  const newDate = new Date(safeDate);
+                  newDate.setHours(timeParts[0], timeParts[1], timeParts[2] || 0);
+                  if (!isNaN(newDate.getTime())) {
+                    updateField('dateTime', newDate);
+                  }
+                }
               }}
             />
           </div>

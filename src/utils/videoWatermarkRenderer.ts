@@ -284,7 +284,10 @@ async function renderWithWebCodecs(
       }
 
       // Real-time ticking timestamp: base time + elapsed seconds
-      const frameDate = new Date(settings.dateTime.getTime() + Math.round(frameTime * 1000));
+      const baseTime = (settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime()))
+        ? settings.dateTime.getTime()
+        : Date.now();
+      const frameDate = new Date(baseTime + Math.round(frameTime * 1000));
       const frameSettings: WatermarkSettings = { ...settings, dateTime: frameDate };
 
       // Draw Timemark watermark
@@ -486,7 +489,10 @@ async function renderWithMediaRecorder(
       }
 
       // Ticking watermark timestamp
-      const frameDate = new Date(settings.dateTime.getTime() + Math.round(video.currentTime * 1000));
+      const baseTime = (settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime()))
+        ? settings.dateTime.getTime()
+        : Date.now();
+      const frameDate = new Date(baseTime + Math.round(video.currentTime * 1000));
       drawWatermarkOnly(ctx, { ...settings, dateTime: frameDate }, width, height);
 
       const progress = Math.min(98, Math.round((video.currentTime / duration) * 100));
