@@ -31,7 +31,7 @@ export default function HomePage() {
             </span>
           </div>
           <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-accent/20 text-accent border border-accent/30">
-            v3.2.3
+            v3.2.4
           </span>
         </div>
       </header>

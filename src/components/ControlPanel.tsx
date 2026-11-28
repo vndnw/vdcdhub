@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import type { WatermarkSettings, TemplateType, DateFormatType, WatermarkPosition } from '@/types';
 import { generateRandomHashId } from '@/types';
 import TemplateSwitcher from './TemplateSwitcher';
@@ -130,6 +130,12 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
     ? `${hoursStr}:${minutesStr}:${secondsStr}`
     : `${hoursStr}:${minutesStr}`;
 
+  // Draft input state so typing a 4-digit year (e.g. 0002 -> 0020 -> 0202 -> 2025) on desktop is not interrupted
+  const [dateInputValue, setDateInputValue] = useState(dateStr);
+  useEffect(() => {
+    setDateInputValue(dateStr);
+  }, [dateStr]);
+
   // =============================================================
   // SECTION 1: Thời gian (Time & Date + Template + Language)
   // =============================================================
@@ -153,7 +159,14 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
           </div>
           <button
             type="button"
-            onClick={() => updateField('dateTime', new Date())}
+            onClick={() => {
+              const current = new Date();
+              const y = current.getFullYear().toString().padStart(4, '0');
+              const m = (current.getMonth() + 1).toString().padStart(2, '0');
+              const d = current.getDate().toString().padStart(2, '0');
+              setDateInputValue(`${y}-${m}-${d}`);
+              updateField('dateTime', current);
+            }}
             className="text-[11px] text-accent hover:underline font-semibold flex items-center gap-1 active:scale-95 transition-transform"
             title="Đặt lại ngày giờ hiện tại"
           >
@@ -170,12 +183,14 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
             </label>
             <input
               type="date"
-              value={dateStr}
+              value={dateInputValue}
               min="1970-01-01"
               max="2099-12-31"
               onChange={(e) => {
-                if (!e.target.value) return;
-                const parts = e.target.value.split('-').map(Number);
+                const raw = e.target.value;
+                setDateInputValue(raw);
+                if (!raw) return;
+                const parts = raw.split('-').map(Number);
                 if (parts.length === 3) {
                   const [y, m, d] = parts;
                   if (isNaN(y) || isNaN(m) || isNaN(d) || y < 1970 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) {
@@ -193,6 +208,9 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
                   }
                   updateField('dateTime', candidate);
                 }
+              }}
+              onBlur={() => {
+                setDateInputValue(dateStr);
               }}
             />
           </div>
