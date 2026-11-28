@@ -26,20 +26,25 @@ export async function parseExif(file: File): Promise<ExifData> {
       return { dateTime: null, latitude: null, longitude: null, make: null, model: null };
     }
 
-    // Parse date
-    let dateTime: Date | null = null;
-    if (data.DateTimeOriginal) {
-      dateTime = new Date(data.DateTimeOriginal);
-    } else if (data.CreateDate) {
-      dateTime = new Date(data.CreateDate);
-    } else if (data.ModifyDate) {
-      dateTime = new Date(data.ModifyDate);
-    }
+    // Parse date safely (handles both Date instances and "YYYY:MM:DD HH:MM:SS" strings)
+    const parseRawDate = (val: any): Date | null => {
+      if (!val) return null;
+      if (val instanceof Date) {
+        return isNaN(val.getTime()) ? null : val;
+      }
+      if (typeof val === 'string') {
+        const cleaned = val.trim().replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3');
+        const parsed = new Date(cleaned);
+        if (!isNaN(parsed.getTime())) return parsed;
+      }
+      const fallback = new Date(val);
+      return isNaN(fallback.getTime()) ? null : fallback;
+    };
 
-    // Validate date
-    if (dateTime && isNaN(dateTime.getTime())) {
-      dateTime = null;
-    }
+    let dateTime: Date | null =
+      parseRawDate(data.DateTimeOriginal) ||
+      parseRawDate(data.CreateDate) ||
+      parseRawDate(data.ModifyDate);
 
     // Parse GPS — exifr already converts to decimal degrees
     let latitude: number | null = null;

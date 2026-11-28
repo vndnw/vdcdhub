@@ -17,6 +17,7 @@ import {
   Upload,
   ShieldCheck,
   RefreshCw,
+  RotateCcw,
   Languages,
 } from 'lucide-react';
 import { getCurrentPosition } from '@/utils/geocoding';
@@ -111,15 +112,34 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
     </div>
   );
 
-  // ---- Date/time helpers (Guaranteed safe against Invalid Date & local timezone accurate) ----
+  // ---- Date/time helpers (Guaranteed safe against Invalid Date, strictly <= current time) ----
+  const now = new Date();
   const safeDate = settings.dateTime instanceof Date && !isNaN(settings.dateTime.getTime())
-    ? settings.dateTime
-    : new Date();
-  const yearStr = safeDate.getFullYear().toString();
+    ? (settings.dateTime.getTime() > now.getTime() + 60000 ? now : settings.dateTime)
+    : now;
+
+  const yearStr = safeDate.getFullYear().toString().padStart(4, '0');
   const monthStr = (safeDate.getMonth() + 1).toString().padStart(2, '0');
   const dayStr = safeDate.getDate().toString().padStart(2, '0');
   const dateStr = `${yearStr}-${monthStr}-${dayStr}`;
-  const timeStr = `${safeDate.getHours().toString().padStart(2, '0')}:${safeDate.getMinutes().toString().padStart(2, '0')}`;
+
+  // Maximum allowed date is today (cannot pick future dates for authentic watermark)
+  const todayYear = now.getFullYear().toString().padStart(4, '0');
+  const todayMonth = (now.getMonth() + 1).toString().padStart(2, '0');
+  const todayDay = now.getDate().toString().padStart(2, '0');
+  const maxDateStr = `${todayYear}-${todayMonth}-${todayDay}`;
+
+  const hoursStr = safeDate.getHours().toString().padStart(2, '0');
+  const minutesStr = safeDate.getMinutes().toString().padStart(2, '0');
+  const secondsStr = safeDate.getSeconds().toString().padStart(2, '0');
+  const timeStr = settings.showSeconds
+    ? `${hoursStr}:${minutesStr}:${secondsStr}`
+    : `${hoursStr}:${minutesStr}`;
+
+  // Max time if selected date is today
+  const maxTimeStr = dateStr === maxDateStr
+    ? `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
+    : undefined;
 
   // =============================================================
   // SECTION 1: Thời gian (Time & Date + Template + Language)
@@ -137,26 +157,55 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
 
       {/* Date & Time Pickers */}
       <div className="control-section space-y-3">
-        <div className="control-section-title flex items-center gap-1.5">
-          <Clock size={14} className="text-accent" />
-          Ngày & Giờ (Date & Time)
+        <div className="control-section-title flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <Clock size={14} className="text-accent" />
+            <span>Ngày & Giờ (Date & Time)</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateField('dateTime', new Date())}
+            className="text-[11px] text-accent hover:underline font-semibold flex items-center gap-1 active:scale-95 transition-transform"
+            title="Đặt lại ngày giờ hiện tại"
+          >
+            <RotateCcw size={11} />
+            <span>Hiện tại (Now)</span>
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Date Picker */}
+          {/* Date Picker (Strictly <= Today) */}
           <div>
-            <label className="block text-[11px] text-neutral-400 mb-1 font-medium">Ngày</label>
+            <label className="block text-[11px] text-neutral-400 mb-1 font-medium">
+              Ngày <span className="text-[10px] text-neutral-500">(tối đa hôm nay)</span>
+            </label>
             <input
               type="date"
               value={dateStr}
+              min="1970-01-01"
+              max={maxDateStr}
               onChange={(e) => {
                 if (!e.target.value) return;
                 const parts = e.target.value.split('-').map(Number);
-                if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-                  const newDate = new Date(safeDate);
-                  newDate.setFullYear(parts[0], parts[1] - 1, parts[2]);
-                  if (!isNaN(newDate.getTime())) {
-                    updateField('dateTime', newDate);
+                if (parts.length === 3) {
+                  const [y, m, d] = parts;
+                  if (isNaN(y) || isNaN(m) || isNaN(d) || y < 1970 || y > Number(todayYear) || m < 1 || m > 12 || d < 1 || d > 31) {
+                    return;
+                  }
+                  // Strict calendar validity (prevent overflow e.g. Feb 31 -> Mar 3)
+                  const candidate = new Date(y, m - 1, d, safeDate.getHours(), safeDate.getMinutes(), safeDate.getSeconds());
+                  if (
+                    candidate.getFullYear() !== y ||
+                    candidate.getMonth() !== m - 1 ||
+                    candidate.getDate() !== d
+                  ) {
+                    return;
+                  }
+                  // Clamp to current time if in the future
+                  if (candidate.getTime() > Date.now()) {
+                    updateField('dateTime', new Date());
+                  } else {
+                    updateField('dateTime', candidate);
                   }
                 }
               }}
@@ -170,14 +219,29 @@ export default function ControlPanel({ settings, onChange }: ControlPanelProps) 
               type="time"
               value={timeStr}
               step={settings.showSeconds ? 1 : 60}
+              max={maxTimeStr}
               onChange={(e) => {
                 if (!e.target.value) return;
                 const timeParts = e.target.value.split(':').map(Number);
-                if (timeParts.length >= 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {
-                  const newDate = new Date(safeDate);
-                  newDate.setHours(timeParts[0], timeParts[1], timeParts[2] || 0);
-                  if (!isNaN(newDate.getTime())) {
-                    updateField('dateTime', newDate);
+                if (timeParts.length >= 2) {
+                  const [h, m] = timeParts;
+                  const s = timeParts.length >= 3 && !isNaN(timeParts[2]) ? timeParts[2] : safeDate.getSeconds();
+                  if (h >= 0 && h <= 23 && m >= 0 && m <= 59 && s >= 0 && s <= 59) {
+                    const candidate = new Date(
+                      safeDate.getFullYear(),
+                      safeDate.getMonth(),
+                      safeDate.getDate(),
+                      h,
+                      m,
+                      s,
+                      safeDate.getMilliseconds()
+                    );
+                    // If selected date is today, clamp time if in the future
+                    if (candidate.getTime() > Date.now()) {
+                      updateField('dateTime', new Date());
+                    } else if (!isNaN(candidate.getTime())) {
+                      updateField('dateTime', candidate);
+                    }
                   }
                 }
               }}
